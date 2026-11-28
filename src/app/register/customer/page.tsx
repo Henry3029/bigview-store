@@ -289,7 +289,7 @@ function CustomerPortalAuthContent() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full min-h-[48px] flex items-center justify-center bg-brand-yellow text-black font-extrabold py-3.5 px-4 rounded-full hover:opacity-90 disabled:opacity-70 transition shadow-lg text-sm mt-3"
+            className="w-full min-h-[48px] flex items-center justify-center bg-brand-yellow hover:bg-[#e5be28] active:bg-[#d4ae1a] focus-visible:bg-[#e5be28] text-black font-extrabold py-3.5 px-4 rounded-full hover:opacity-90 disabled:opacity-70 transition shadow-lg text-sm mt-3"
           >
             {isSubmitting ? (
               <Spinner className="w-5 h-5 text-black" label="Registering account..." />

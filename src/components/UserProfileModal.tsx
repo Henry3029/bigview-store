@@ -106,7 +106,7 @@ export default function UserProfileModal({
               <Link
                 href="/login/customer"
                 onClick={onClose}
-                className="w-full bg-brand-yellow text-black font-extrabold py-2.5 rounded-full hover:opacity-95 transition shadow-sm text-sm flex items-center justify-center gap-2 text-center"
+                className="w-full bg-brand-yellow hover:bg-[#e5be28] active:bg-[#d4ae1a] focus-visible:bg-[#e5be28] text-black font-extrabold py-2.5 rounded-full hover:opacity-95 transition shadow-sm text-sm flex items-center justify-center gap-2 text-center"
               >
                 <span>SIGN IN / REGISTER</span>
                 <ArrowRight className="w-4 h-4" />

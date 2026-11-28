@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { StoreProvider } from '@/context/StoreContext';
 import Storefront from '@/components/Storefront';
 import LoadingScreen from '@/components/LoadingScreen';
+import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { getItems, getStoreInfo } from '@/app/actions';
@@ -13,6 +14,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [initialItems, setInitialItems] = useState<Item[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const [initialStore, setInitialStore] = useState<StoreInfo>({
     name: 'BIGVIEW Store',
     bannerUrl:
@@ -22,9 +24,23 @@ export default function Home() {
     ownerEmail: 'mom@eldgate.ng',
   });
 
+  // Switch from LoadingScreen to LoadingSkeleton after 800ms if still loading
+  useEffect(() => {
+    if (!isLoading) {
+      setShowSkeleton(false);
+      return;
+    }
+
+    const skeletonTimer = setTimeout(() => {
+      setShowSkeleton(true);
+    }, 800);
+
+    return () => clearTimeout(skeletonTimer);
+  }, [isLoading]);
+
+  // Fetch initial store & inventory data
   useEffect(() => {
     let isMounted = true;
-    let loadingTimer: ReturnType<typeof setTimeout> | null = null;
 
     async function loadData() {
       try {
@@ -32,18 +48,13 @@ export default function Home() {
           getItems(),
           getStoreInfo(),
         ]);
-        if (isMounted) {
-          if (Array.isArray(itemsData)) setInitialItems(itemsData);
-          if (storeData) setInitialStore(storeData);
-        }
+        if (!isMounted) return;
+        if (Array.isArray(itemsData)) setInitialItems(itemsData);
+        if (storeData) setInitialStore(storeData);
       } catch (err) {
         console.error('Failed to load database data:', err);
       } finally {
-        if (isMounted) {
-          loadingTimer = setTimeout(() => {
-            if (isMounted) setIsLoading(false);
-          }, 800);
-        }
+        if (isMounted) setIsLoading(false);
       }
     }
 
@@ -51,12 +62,11 @@ export default function Home() {
 
     return () => {
       isMounted = false;
-      if (loadingTimer) clearTimeout(loadingTimer);
     };
   }, []);
 
   if (isLoading) {
-    return <LoadingScreen />;
+    return showSkeleton ? <LoadingSkeleton /> : <LoadingScreen />;
   }
 
   return (

@@ -133,41 +133,56 @@ export async function registerOwnerAction(
   phone: string,
   bannerUrl?: string,
   profileUrl?: string
-) {
-  await dbConnect();
+): Promise<{ success: boolean; code?: string; message: string }> {
+  try {
+    await dbConnect();
 
-  const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
 
-  const existingStore = await Store.findOne({ ownerEmail: normalizedEmail });
-  if (existingStore) {
+    const existingStore = await Store.findOne({ ownerEmail: normalizedEmail });
+    if (existingStore) {
+      return {
+        success: false,
+        code: 'DUPLICATE_EMAIL',
+        message: 'An account with this email already exists.',
+      };
+    }
+
+    const hashedPassword = await bcrypt.hash(passwordInput, 10);
+
+    await Store.create({
+      name: storeName.trim() || 'BIGVIEW Store',
+      firstName: firstName.trim(),
+      surname: surname.trim(),
+      phone: phone.trim(),
+      ownerEmail: normalizedEmail,
+      passwordHash: hashedPassword,
+      bannerUrl:
+        bannerUrl ||
+        'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80',
+      profileUrl:
+        profileUrl ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(
+          `${firstName.trim()} ${surname.trim()}`
+        )}&background=48BB78&color=fff`,
+    });
+
+    revalidatePath('/');
+    return {
+      success: true,
+      message: 'Store registered successfully!',
+    };
+  } catch (err) {
+    console.error('registerOwnerAction error:', err);
     return {
       success: false,
-      message: 'An account with this email already exists.',
+      code: 'SERVER_ERROR',
+      message:
+        "We couldn't complete your registration right now due to a system issue. Please try again in a moment, or reach out for help if the problem continues.",
     };
   }
-
-  const hashedPassword = await bcrypt.hash(passwordInput, 10);
-
-  await Store.create({
-    name: storeName.trim() || 'BIGVIEW Store',
-    firstName: firstName.trim(),
-    surname: surname.trim(),
-    phone: phone.trim(),
-    ownerEmail: normalizedEmail,
-    passwordHash: hashedPassword,
-    bannerUrl:
-      bannerUrl ||
-      'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80',
-    profileUrl:
-      profileUrl ||
-      `https://ui-avatars.com/api/?name=${encodeURIComponent(
-        `${firstName.trim()} ${surname.trim()}`
-      )}&background=48BB78&color=fff`,
-  });
-
-  revalidatePath('/');
-  return { success: true, message: 'Store registered successfully!' };
 }
+
 
 // --- AUTH & OWNER ACTIONS ---
 export async function loginOwnerAction(email: string, pass: string) {

@@ -134,7 +134,7 @@ function CustomerLoginContent() {
 
             <button
               type="submit"
-              className="w-full bg-brand-yellow text-black font-extrabold py-2.5 rounded-full hover:opacity-90 transition shadow-md active:scale-95 text-base tracking-wide mt-3"
+              className="w-full bg-brand-yellow hover:bg-[#e5be28] active:bg-[#d4ae1a] focus-visible:bg-[#e5be28] text-black font-extrabold py-2.5 rounded-full hover:opacity-90 transition shadow-md active:scale-95 text-base tracking-wide mt-3"
             >
               Sign In
             </button>

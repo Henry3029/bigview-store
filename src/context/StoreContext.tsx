@@ -15,6 +15,7 @@ import {
   resetPasswordAction,
   registerCustomerAction,
   loginCustomerAction,
+  registerOwnerAction,
 } from '@/app/actions';
 
 export type NewItemInput = Omit<Item, 'id' | 'createdAt'>;
@@ -42,7 +43,7 @@ interface StoreContextType {
     firstName: string,
     surname: string,
     phone: string
-  ) => Promise<boolean>;
+  ) => Promise<{ ok: boolean; code?: string; message?: string }>;
   loginOwner: (email: string, pass: string) => Promise<boolean>;
 
   // Customer Actions
@@ -90,7 +91,6 @@ export const StoreProvider: React.FC<{
 
   const [ownerAccount, setOwnerAccount] = useState<UserAccount | null>({
     email: initialStore.ownerEmail || 'mom@eldgate.ng',
-    passwordHash: 'eldgate2026',
     storeName: initialStore.name || 'EL.D.Gate',
   });
 
@@ -146,41 +146,29 @@ export const StoreProvider: React.FC<{
     firstName: string,
     surname: string,
     phone: string
-  ): Promise<boolean> => {
+  ): Promise<{ ok: boolean; code?: string; message?: string }> => {
     try {
       const normalizedEmail = email.trim().toLowerCase();
+      const cleanFirstName = firstName.trim();
+      const cleanSurname = surname.trim();
+      const fullName = [cleanFirstName, cleanSurname].filter(Boolean).join(' ');
       const resolvedStoreName = storeName.trim() || store.name || 'EL.D.Gate';
-      const fullName = [firstName.trim(), surname.trim()]
-        .filter(Boolean)
-        .join(' ');
 
-      const actionsModule = await import('@/app/actions');
-      if (
-        typeof (actionsModule as Record<string, unknown>).registerOwnerAction ===
-        'function'
-      ) {
-        const registerFn = (
-          actionsModule as unknown as {
-            registerOwnerAction: (
-              email: string,
-              pass: string,
-              storeName: string,
-              firstName: string,
-              surname: string,
-              phone: string
-            ) => Promise<{ success: boolean }>;
-          }
-        ).registerOwnerAction;
+      const result = await registerOwnerAction(
+        normalizedEmail,
+        pass,
+        resolvedStoreName,
+        cleanFirstName,
+        cleanSurname,
+        phone.trim()
+      );
 
-        const result = await registerFn(
-          normalizedEmail,
-          pass,
-          resolvedStoreName,
-          firstName,
-          surname,
-          phone
-        );
-        if (!result?.success) return false;
+      if (!result?.success) {
+        return {
+          ok: false,
+          code: result?.code,
+          message: result?.message,
+        };
       }
 
       setOwnerAccount({
@@ -190,11 +178,25 @@ export const StoreProvider: React.FC<{
         phone: phone.trim(),
         storeName: resolvedStoreName,
       });
+      setStore((prev) => ({
+        ...prev,
+        name: resolvedStoreName,
+        ownerEmail: normalizedEmail,
+      }));
       setIsOwner(true);
-      return true;
+
+      return {
+        ok: true,
+        message: result.message,
+      };
     } catch (err) {
       console.error('Error registering owner:', err);
-      return false;
+      return {
+        ok: false,
+        code: 'SERVER_ERROR',
+        message:
+          "We couldn't complete your registration right now due to a system issue. Please try again in a moment, or reach out for help if the problem continues.",
+      };
     }
   };
 

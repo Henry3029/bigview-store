@@ -5,6 +5,7 @@ import { useStore } from '@/context/StoreContext';
 import { Trash2, Edit3, LogOut, ChevronDown, ShieldCheck } from 'lucide-react';
 import ImageCaptureField from '@/components/ImageCaptureField';
 import BottomAlert from '@/components/BottomAlert';
+import Spinner from '@/components/Spinner';
 import { Item } from '@/types';
 
 export default function AdminDashboard() {
@@ -32,6 +33,7 @@ export default function AdminDashboard() {
   const [newItemCategory, setNewItemCategory] = useState('Groceries');
   const [newItemImage, setNewItemImage] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isSubmittingItem, setIsSubmittingItem] = useState(false);
 
   // Store Branding State
   const [storeName, setStoreName] = useState(store.name);
@@ -58,6 +60,8 @@ export default function AdminDashboard() {
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingItem) return;
+
     if (!newItemName.trim() || !newItemPrice || !newItemImage) {
       setAlertConfig({
         isOpen: true,
@@ -68,6 +72,8 @@ export default function AdminDashboard() {
       });
       return;
     }
+
+    setIsSubmittingItem(true);
 
     try {
       if (editingId) {
@@ -107,6 +113,8 @@ export default function AdminDashboard() {
         message: 'Could not save the item. Please try again.',
         type: 'error',
       });
+    } finally {
+      setIsSubmittingItem(false);
     }
   };
 
@@ -116,41 +124,28 @@ export default function AdminDashboard() {
         {/* High-End Glassmorphism Merchant Header */}
         <div className="bg-skin-card/90 backdrop-blur-md border border-skin-base/60 rounded-3xl p-5 shadow-lg flex items-center justify-between gap-4">
           {/* Left: Store Branding & Identity */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative">
-              <img
-                src={
-                  store.profileUrl ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'
-                }
-                alt={store.name}
-                className="w-12 h-12 rounded-2xl object-cover border-2 border-[#D4AF37]/40 shadow-sm shrink-0"
-              />
-              {/* Live Online Badge */}
-              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-skin-card rounded-full" />
-            </div>
+          <div className="min-w-0 text-left space-y-1">
+            <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#D4AF37]">
+              Bigview store
+            </h1>
 
-            <div className="min-w-0 text-left">
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-skin-base truncate">
-                  {store.name}
-                </h1>
-                <ShieldCheck className="w-4 h-4 text-[#D4AF37] shrink-0" />
-              </div>
-              <p className="text-[11px] font-medium text-skin-muted flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-skin-base">
+              <span className="truncate">{store.name}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-skin-muted">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
                 <span>Verified Merchant Portal</span>
-              </p>
+              </span>
             </div>
           </div>
 
-          {/* Right: Polished Account Menu Trigger */}
-          <div className="relative">
+          {/* Right: Polished Account Info Menu Trigger */}
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setShowMenu(!showMenu)}
               className="flex items-center gap-2 bg-skin-base/80 border border-skin-base px-3.5 py-2 rounded-2xl text-xs font-bold text-skin-base hover:border-[#D4AF37] transition-all shadow-sm"
             >
-              <span>Account</span>
+              <span>Account Info</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${
                   showMenu ? 'rotate-180' : ''
@@ -307,16 +302,27 @@ export default function AdminDashboard() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="bg-brand-yellow text-black font-extrabold px-6 py-3 rounded-xl hover:opacity-90 transition shadow-sm text-sm"
+              disabled={isSubmittingItem}
+              className="inline-flex items-center justify-center gap-2 bg-brand-yellow text-black font-extrabold px-6 py-3 rounded-xl hover:opacity-90 disabled:opacity-70 disabled:cursor-not-allowed transition shadow-sm text-sm"
             >
-              {editingId ? 'Update Item' : 'Publish Item to Store'}
+              {isSubmittingItem && <Spinner className="w-4 h-4 text-green-500" />}
+              <span>
+                {isSubmittingItem
+                  ? editingId
+                    ? 'Updating Item...'
+                    : 'Publishing Item...'
+                  : editingId
+                  ? 'Update Item'
+                  : 'Publish Item to Store'}
+              </span>
             </button>
 
             {editingId && (
               <button
                 type="button"
+                disabled={isSubmittingItem}
                 onClick={resetItemForm}
-                className="bg-skin-card border border-skin-base text-skin-base font-bold px-5 py-3 rounded-xl hover:opacity-90 transition text-sm"
+                className="bg-skin-card border border-skin-base text-skin-base font-bold px-5 py-3 rounded-xl hover:opacity-90 disabled:opacity-60 transition text-sm"
               >
                 Cancel Edit
               </button>

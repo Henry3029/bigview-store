@@ -6,17 +6,17 @@ import AdminDashboard from '@/components/AdminDashboard';
 import { GoogleIcon } from '@/components/icons/GoogleIcon';
 import LoadingScreen from '@/components/LoadingScreen';
 import PasswordField from '@/components/PasswordField';
-import { signIn } from "next-auth/react";
+import BottomAlert from '@/components/BottomAlert';
+import Spinner from '@/components/Spinner';
+import { signIn } from 'next-auth/react';
 import { Lock } from 'lucide-react';
 import { getItems, getStoreInfo } from '@/app/actions';
 import { Item, StoreInfo } from '@/types';
-import { useRouter } from 'next/navigation';
 import CloseToStoreButton from '@/components/CloseToStoreButton';
 
 // 1. Full-Page Immersive Authentication Component
 function OwnerPortalAuthContent() {
   const { isOwner, registerOwner } = useStore();
-  const router = useRouter();
 
   // Basic Auth Inputs
   const [emailInput, setEmailInput] = useState('');
@@ -30,9 +30,18 @@ function OwnerPortalAuthContent() {
   const [phoneInput, setPhoneInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
 
-  // Validation Errors State
+  // Alert Config State
+  const [alertConfig, setAlertConfig] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'error' as 'success' | 'error' | 'info',
+  });
+
+  // Validation & Submission States
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Splash Screen Boot Timer Effect
   useEffect(() => {
@@ -43,22 +52,11 @@ function OwnerPortalAuthContent() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Auto-dismiss success message and redirect after successful registration
-  useEffect(() => {
-    if (registrationSuccessMessage) {
-      const timer = setTimeout(() => {
-        setRegistrationSuccessMessage(null);
-        router.push('/login/owner');
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [registrationSuccessMessage, router]);
-
   // Clear specific error field helper
   const handleInputChange = (field: string, value: string, setter: (val: string) => void) => {
     setter(value);
     if (errors[field]) {
-      setErrors(currentErrors => {
+      setErrors((currentErrors) => {
         const updated = { ...currentErrors };
         delete updated[field];
         return updated;
@@ -92,32 +90,50 @@ function OwnerPortalAuthContent() {
     }
 
     setErrors({});
+    setIsSubmitting(true);
 
     try {
-      const registered = await registerOwner(
-        emailInput,
-        passwordInput,
-        storeNameInput,
-        firstNameInput,
-        surnameInput,
-        phoneInput
-      );
+      const result = await registerOwner(
+  emailInput,
+  passwordInput,
+  storeNameInput,
+  firstNameInput,
+  surnameInput,
+  phoneInput
+);
 
-      if (!registered) {
-        setErrors({
-          email: 'Could not register account. This email may already be in use.',
-        });
-        return;
-      }
+if (!result.ok) {
+  if (result.code === 'DUPLICATE_EMAIL') {
+    setErrors({
+      email: result.message || 'An account with this email already exists.',
+    });
+  } else {
+    setAlertConfig({
+      isOpen: true,
+      title: 'Registration Failed',
+      message:
+        result.message ||
+        "We couldn't complete your registration right now due to a system issue. Please try again in a moment, or reach out for help if the problem continues.",
+      type: 'error',
+    });
+  }
+  return;
+}
 
-      setPasswordInput('');
-      setConfirmPasswordInput('');
-      setRegistrationSuccessMessage('Account registered successfully!');
+setPasswordInput('');
+setConfirmPasswordInput('');
+setRegistrationSuccessMessage(result.message || 'Store registered successfully!');
     } catch (err) {
       console.error('Owner registration error:', err);
-      setErrors({
-        email: 'An unexpected error occurred while registering. Please try again.',
+      setAlertConfig({
+        isOpen: true,
+        title: 'Registration Error',
+        message:
+          "We couldn't complete your registration right now due to a system issue. Please try again in a moment, or reach out for help if the problem continues.",
+        type: 'error',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -132,15 +148,14 @@ function OwnerPortalAuthContent() {
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-start px-4 pt-3 pb-12 bg-skin-base text-skin-base relative">
-    <CloseToStoreButton 
-    href='/'
-    className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20"
-    />
+      <CloseToStoreButton
+        href="/"
+        className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20"
+      />
 
       {/* Centered Content Stack */}
       <div className="w-full max-w-sm space-y-6 flex flex-col items-center text-center">
-
-        {/* Registration Success Auto-Fading Top Banner */}
+        {/* Registration Success Top Banner */}
         {registrationSuccessMessage && (
           <div className="w-full bg-emerald-600 text-white text-xs font-bold py-3 px-4 rounded-xl shadow-md text-center animate-in fade-in duration-300">
             {registrationSuccessMessage}
@@ -161,7 +176,6 @@ function OwnerPortalAuthContent() {
 
         {/* Full-Width Form Flow with Custom Validation & noValidate */}
         <form onSubmit={handleRegistration} noValidate className="w-full space-y-4 text-left pt-2">
-
           <div className="grid grid-cols-2 gap-3">
             {/* First Name */}
             <div className="space-y-1.5">
@@ -170,7 +184,7 @@ function OwnerPortalAuthContent() {
                 type="text"
                 placeholder="e.g. John"
                 value={firstNameInput}
-                onChange={e => handleInputChange('firstName', e.target.value, setFirstNameInput)}
+                onChange={(e) => handleInputChange('firstName', e.target.value, setFirstNameInput)}
                 className={`w-full bg-skin-base border px-3.5 py-3 rounded-none text-sm focus:outline-none text-skin-base shadow-sm ${
                   errors.firstName ? 'border-red-500 focus:border-red-500' : 'border-skin-base/20 focus:border-brand-yellow'
                 }`}
@@ -185,7 +199,7 @@ function OwnerPortalAuthContent() {
                 type="text"
                 placeholder="e.g. Doe"
                 value={surnameInput}
-                onChange={e => handleInputChange('surname', e.target.value, setSurnameInput)}
+                onChange={(e) => handleInputChange('surname', e.target.value, setSurnameInput)}
                 className={`w-full bg-skin-base border px-3.5 py-3 rounded-none text-sm focus:outline-none text-skin-base shadow-sm ${
                   errors.surname ? 'border-red-500 focus:border-red-500' : 'border-skin-base/20 focus:border-brand-yellow'
                 }`}
@@ -201,7 +215,7 @@ function OwnerPortalAuthContent() {
               type="text"
               placeholder="e.g. eldgate"
               value={storeNameInput}
-              onChange={e => handleInputChange('storeName', e.target.value, setStoreNameInput)}
+              onChange={(e) => handleInputChange('storeName', e.target.value, setStoreNameInput)}
               className={`w-full bg-skin-base border px-3.5 py-3 rounded-none text-sm focus:outline-none text-skin-base shadow-sm ${
                 errors.storeName ? 'border-red-500 focus:border-red-500' : 'border-skin-base/20 focus:border-brand-yellow'
               }`}
@@ -216,7 +230,7 @@ function OwnerPortalAuthContent() {
               type="tel"
               placeholder="+234..."
               value={phoneInput}
-              onChange={e => handleInputChange('phone', e.target.value, setPhoneInput)}
+              onChange={(e) => handleInputChange('phone', e.target.value, setPhoneInput)}
               className={`w-full bg-skin-base border px-3.5 py-3 rounded-none text-sm focus:outline-none text-skin-base shadow-sm ${
                 errors.phone ? 'border-red-500 focus:border-red-500' : 'border-skin-base/20 focus:border-brand-yellow'
               }`}
@@ -231,7 +245,7 @@ function OwnerPortalAuthContent() {
               type="email"
               placeholder="you@example.com"
               value={emailInput}
-              onChange={e => handleInputChange('email', e.target.value, setEmailInput)}
+              onChange={(e) => handleInputChange('email', e.target.value, setEmailInput)}
               className={`w-full bg-skin-base border px-3.5 py-3 rounded-none text-sm focus:outline-none text-skin-base shadow-sm ${
                 errors.email ? 'border-red-500 focus:border-red-500' : 'border-skin-base/20 focus:border-brand-yellow'
               }`}
@@ -259,9 +273,14 @@ function OwnerPortalAuthContent() {
 
           <button
             type="submit"
-            className="w-full bg-brand-yellow text-black font-extrabold py-3.5 rounded-full hover:opacity-90 transition shadow-lg text-sm mt-3"
+            disabled={isSubmitting}
+            className="w-full min-h-[48px] flex items-center justify-center bg-brand-yellow hover:bg-[#e5be28] active:bg-[#d4ae1a] focus-visible:bg-[#e5be28] text-black font-extrabold py-3.5 px-4 rounded-full hover:opacity-90 disabled:opacity-70 transition shadow-lg text-sm mt-3"
           >
-            Register Store
+            {isSubmitting ? (
+              <Spinner className="w-5 h-5 text-black" label="Registering store..." />
+            ) : (
+              'Register Store'
+            )}
           </button>
         </form>
 
@@ -299,6 +318,14 @@ function OwnerPortalAuthContent() {
           <span>Continue with Google</span>
         </button>
       </div>
+
+      <BottomAlert
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig((prev) => ({ ...prev, isOpen: false }))}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
+      />
     </div>
   );
 }
