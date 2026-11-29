@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 import { calculateDiscount } from '@/lib/pricing';
 import { ShoppingBag, CheckCircle } from 'lucide-react';
-import CustomerAuthModal from '@/components/CustomerAuthModal';
 import CartDrawer from '@/components/CartDrawer';
 import BottomAlert from '@/components/BottomAlert';
 import { UserAccount } from '@/types';
@@ -13,7 +12,7 @@ interface StorefrontProps {
   searchQuery?: string;
 }
 
-type CategoryTab = 'all' | 'building-materials' | 'household-tools';
+type CategoryTab = 'All' | 'building-materials' | 'household-tools';
 
 export default function Storefront({ searchQuery = '' }: StorefrontProps) {
   const { store, items, cart, addToCart, placeOrder } = useStore();
@@ -274,22 +273,6 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
         onCheckout={handleCheckout}
       />
 
-      {/* Customer Auth Modal */}
-      <CustomerAuthModal
-        isOpen={showCustomerAuthModal}
-        onClose={() => setShowCustomerAuthModal(false)}
-        onSuccess={(userData) => {
-          setCurrentCustomer(userData);
-          setShowCustomerAuthModal(false);
-          setIsCartOpen(true);
-          setAlertConfig({
-            isOpen: true,
-            title: 'Welcome!',
-            message: `Signed in as ${userData.name || userData.email}. You can complete your checkout.`,
-            type: 'success',
-          });
-        }}
-      />
 
       <BottomAlert
         isOpen={alertConfig.isOpen}
