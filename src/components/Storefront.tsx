@@ -3,35 +3,28 @@
 import React, { useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 import { calculateDiscount } from '@/lib/pricing';
-import { CheckCircle, ShoppingBag, X } from 'lucide-react';
+import { ShoppingBag, CheckCircle } from 'lucide-react';
+import CustomerAuthModal from '@/components/CustomerAuthModal';
 import CartDrawer from '@/components/CartDrawer';
-import CustomerLogin from '@/components/CustomerLogin';
 import BottomAlert from '@/components/BottomAlert';
-import { Item } from '@/types';
+import { UserAccount } from '@/types';
 
 interface StorefrontProps {
   searchQuery?: string;
 }
 
-export default function Storefront({ searchQuery = '' }: StorefrontProps) {
-  const {
-    store,
-    items,
-    cart,
-    addToCart,
-    placeOrder,
-    customerAccount,
-    loginCustomer,
-  } = useStore();
+type CategoryTab = 'all' | 'building-materials' | 'household-tools';
 
+export default function Storefront({ searchQuery = '' }: StorefrontProps) {
+  const { store, items, cart, addToCart, placeOrder } = useStore();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [showCustomerAuthModal, setShowCustomerAuthModal] = useState(false);
+  const [currentCustomer, setCurrentCustomer] = useState<UserAccount | null>(
+    null
+  );
   const [lastOrderPin, setLastOrderPin] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<
-    'building-materials' | 'household-tools'
-  >('building-materials');
+  const [activeTab, setActiveTab] = useState<CategoryTab>('all');
 
-  // Modern Bottom Alert Sheet State
   const [alertConfig, setAlertConfig] = useState({
     isOpen: false,
     title: '',
@@ -39,76 +32,44 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
     type: 'success' as 'success' | 'error' | 'info',
   });
 
-  const currentCustomer = customerAccount
-    ? {
-        name: customerAccount.name || customerAccount.email,
-        email: customerAccount.email,
-        phone: customerAccount.phone,
-      }
-    : null;
-
-  const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  // Filter items based on active tab category and search query
+  // Filter items based on active tab and search query
   const filteredItems = items.filter((item) => {
-    const categoryText = (item.category || '').toLowerCase();
-    const matchesTab =
-      activeTab === 'building-materials'
-        ? categoryText.includes('building') || categoryText.includes('material')
-        : categoryText.includes('tool') || categoryText.includes('household');
+    const categoryLower = item.category.toLowerCase();
 
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const matchesTab =
+      activeTab === 'all'
+        ? true
+        : activeTab === 'building-materials'
+        ? categoryLower.includes('building') ||
+          categoryLower.includes('material')
+        : categoryLower.includes('tool') ||
+          categoryLower.includes('household');
+
     const matchesSearch =
-      normalizedQuery === '' ||
-      item.name.toLowerCase().includes(normalizedQuery) ||
-      categoryText.includes(normalizedQuery);
+      searchQuery === '' ||
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      categoryLower.includes(searchQuery.toLowerCase());
 
     return matchesTab && matchesSearch;
   });
 
   const handleCheckout = async (phone: string) => {
-    if (!currentCustomer) {
-      setIsCartOpen(false);
-      setShowCustomerAuthModal(true);
-      return;
-    }
-
-    try {
-      const order = await placeOrder(currentCustomer.name, phone);
-      setLastOrderPin(order.verificationPin);
-      setIsCartOpen(false);
-    } catch (err) {
-      console.error('Checkout error:', err);
-      setAlertConfig({
-        isOpen: true,
-        title: 'Checkout Failed',
-        message: 'Could not place your order. Please try again.',
-        type: 'error',
-      });
-    }
+    if (!currentCustomer) return;
+    const order = await placeOrder(currentCustomer.name || currentCustomer.email, phone);
+    setLastOrderPin(order.verificationPin);
+    setIsCartOpen(false);
   };
 
-  const handleCustomerLogin = async (email: string, pass: string) => {
-    const success = await loginCustomer(email, pass);
-    if (success) {
-      setShowCustomerAuthModal(false);
-      setIsCartOpen(true);
-    }
-    return success;
-  };
-
-  const getItemId = (item: Item, index: number) =>
-    item.id || item._id || `store-item-${index}`;
+  // 1 item -> 1 column; 2+ items -> 2 columns
+  const gridColumnClass =
+    filteredItems.length <= 1 ? 'grid-cols-1' : 'grid-cols-2';
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-20">
       {/* Store Banner */}
       <div className="relative h-36 sm:h-48 w-full bg-skin-card border-b border-skin-base overflow-hidden">
         <img
-          src={
-            store.bannerUrl ||
-            'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80'
-          }
+          src={store.bannerUrl}
           alt={store.name}
           className="w-full h-full object-cover"
         />
@@ -117,10 +78,7 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
         {/* Profile Box & Store Name inside Banner */}
         <div className="absolute bottom-3 left-4 sm:left-8 flex items-center gap-3 sm:gap-4">
           <img
-            src={
-              store.profileUrl ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'
-            }
+            src={store.profileUrl}
             alt="Store Owner"
             className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white object-cover shadow-2xl bg-skin-card"
           />
@@ -135,42 +93,68 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
         </div>
       </div>
 
-      {/* Category Navigation Tabs */}
-      <div className="flex items-center gap-6 border-b border-skin-base/20 px-4 mt-4">
+      {/* Category Tabs: All, Building Materials, Household Tools */}
+      <div className="flex items-center gap-6 border-b border-skin-base/20 px-4 mt-2 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={`pb-2.5 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
+            activeTab === 'all'
+              ? 'text-skin-base font-black'
+              : 'text-skin-muted hover:text-skin-base'
+          }`}
+        >
+          All
+          {activeTab === 'all' && (
+            <span className="absolute bottom-0 left-0 w-full h-[4px] bg-brand-yellow rounded-full" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('building-materials')}
-          className={`pb-2.5 text-sm sm:text-base font-bold transition-all relative ${
+          className={`pb-2.5 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
             activeTab === 'building-materials'
-              ? 'text-black font-black'
+              ? 'text-skin-base font-black'
               : 'text-skin-muted hover:text-skin-base'
           }`}
         >
           Building Materials
           {activeTab === 'building-materials' && (
-            <span className="absolute bottom-0 left-0 w-full h-[4px] bg-black rounded-full" />
+            <span className="absolute bottom-0 left-0 w-full h-[4px] bg-brand-yellow rounded-full" />
           )}
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('household-tools')}
-          className={`pb-2.5 text-sm sm:text-base font-bold transition-all relative ${
+          className={`pb-2.5 text-sm sm:text-base font-bold transition-all relative whitespace-nowrap ${
             activeTab === 'household-tools'
-              ? 'text-black font-black'
+              ? 'text-skin-base font-black'
               : 'text-skin-muted hover:text-skin-base'
           }`}
         >
           Household Tools
           {activeTab === 'household-tools' && (
-            <span className="absolute bottom-0 left-0 w-full h-[4px] bg-black rounded-full" />
+            <span className="absolute bottom-0 left-0 w-full h-[4px] bg-brand-yellow rounded-full" />
           )}
         </button>
       </div>
 
-      {/* Dynamic Content Description */}
-      <div className="px-4 py-2">
-        {activeTab === 'building-materials' ? (
+      {/* Dynamic Section Heading */}
+      <div className="px-4 py-3 max-w-6xl mx-auto">
+        {activeTab === 'all' && (
+          <div className="animate-in fade-in duration-200">
+            <h3 className="font-bold text-lg text-skin-base mb-1">
+              All Store Items
+            </h3>
+            <p className="text-xs text-skin-muted">
+              Browse every item available in {store.name} across all categories.
+            </p>
+          </div>
+        )}
+
+        {activeTab === 'building-materials' && (
           <div className="animate-in fade-in duration-200">
             <h3 className="font-bold text-lg text-skin-base mb-1">
               Building Materials Catalog
@@ -180,7 +164,9 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
               construction supplies here.
             </p>
           </div>
-        ) : (
+        )}
+
+        {activeTab === 'household-tools' && (
           <div className="animate-in fade-in duration-200">
             <h3 className="font-bold text-lg text-skin-base mb-1">
               Household Tools Catalog
@@ -195,16 +181,15 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
 
       {/* Main Content Area */}
       <div className="max-w-6xl mx-auto px-4 mt-4">
-        {/* Success Modal for Last Order PIN */}
+        {/* Success Banner for Last Order PIN */}
         {lastOrderPin && (
-          <div className="bg-green-500/10 border border-green-500 text-green-700 dark:text-green-300 p-6 rounded-2xl mb-8 text-center">
-            <CheckCircle className="w-12 h-12 mx-auto mb-2 text-green-500" />
+          <div className="bg-emerald-500/10 border border-emerald-500 text-emerald-700 dark:text-emerald-300 p-6 rounded-2xl mb-8 text-center">
+            <CheckCircle className="w-12 h-12 mx-auto mb-2 text-emerald-500" />
             <h3 className="text-lg font-bold">Order Placed Successfully!</h3>
             <p className="text-sm mb-3">
-              Your payment was processed through the app. Show this 6-digit
-              Verification PIN to collect your items:
+              Show this 6-digit Verification PIN to collect your items:
             </p>
-            <div className="text-3xl font-mono font-black tracking-widest bg-skin-card py-3 px-6 rounded-xl inline-block border border-green-500/30">
+            <div className="text-3xl font-mono font-black tracking-widest bg-skin-card py-3 px-6 rounded-xl inline-block border border-emerald-500/30">
               {lastOrderPin}
             </div>
             <button
@@ -221,63 +206,50 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
         <h2 className="text-xl font-bold mb-4">
           Available Items ({filteredItems.length})
         </h2>
+
         {filteredItems.length === 0 ? (
           <p className="text-skin-muted text-center py-12">
-            No items found matching your search.
+            No items found matching your selection or search.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredItems.map((item, index) => {
+          <div className={`grid ${gridColumnClass} gap-4 sm:gap-6`}>
+            {filteredItems.map((item, idx) => {
               const pricing = calculateDiscount(item.price);
-              const discountAmt =
-                pricing.discountAmount ??
-                Math.max(0, pricing.originalPrice - pricing.finalPrice);
-
               return (
                 <div
-                  key={getItemId(item, index)}
+                  key={item.id || item._id || `item-${idx}`}
                   className="bg-skin-card border border-skin-base rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
                 >
-                  <div className="h-48 w-full bg-gray-100 overflow-hidden relative">
+                  {/* Clean Image Container (Top-right category badge removed) */}
+                  <div className="h-44 sm:h-48 w-full bg-skin-base overflow-hidden">
                     <img
                       src={item.imageUrl}
                       alt={item.name}
                       className="w-full h-full object-cover hover:scale-105 transition duration-300"
                     />
-                    <span className="absolute top-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded-md backdrop-blur-sm">
-                      {item.category}
-                    </span>
                   </div>
 
                   <div className="p-4 flex flex-col flex-grow">
-                    <h3 className="font-bold text-base mb-2 line-clamp-1">
+                    <h3 className="font-bold text-sm sm:text-base mb-2 line-clamp-1">
                       {item.name}
                     </h3>
 
-                    <div className="mt-auto pt-2 flex items-baseline gap-2 mb-4">
-                      <span className="text-xl font-black text-brand-yellow">
+                    <div className="mt-auto pt-2 flex flex-wrap items-baseline gap-2 mb-4">
+                      <span className="text-lg sm:text-xl font-black text-brand-yellow">
                         ₦{pricing.finalPrice.toLocaleString()}
                       </span>
-                      <span className="text-sm line-through text-skin-muted">
+                      <span className="text-xs sm:text-sm line-through text-skin-muted">
                         ₦{pricing.originalPrice.toLocaleString()}
                       </span>
-                      <span className="text-xs bg-brand-yellow/20 text-brand-yellow px-1.5 py-0.5 rounded font-bold ml-auto">
-                        -₦{discountAmt.toLocaleString()} app discount
+                      <span className="text-[11px] bg-brand-yellow/20 text-brand-yellow px-1.5 py-0.5 rounded font-bold">
+                        -₦{pricing.discountAmount} app discount
                       </span>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        addToCart(item);
-                        setAlertConfig({
-                          isOpen: true,
-                          title: 'Added to Cart',
-                          message: `${item.name} was added to your cart.`,
-                          type: 'success',
-                        });
-                      }}
-                      className="w-full bg-brand-yellow text-black font-bold py-2.5 rounded-xl hover:opacity-90 transition active:scale-95"
+                      onClick={() => addToCart(item)}
+                      className="w-full bg-brand-yellow hover:bg-[#e5be28] active:bg-[#d4ae1a] text-black font-bold py-2.5 rounded-xl transition-colors text-xs sm:text-sm"
                     >
                       Add to Cart
                     </button>
@@ -289,66 +261,39 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
         )}
       </div>
 
-      {/* Floating Cart Trigger */}
-      {cartItemCount > 0 && (
-        <button
-          type="button"
-          onClick={() => setIsCartOpen(true)}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 bg-brand-yellow text-black font-extrabold px-5 py-3.5 rounded-full shadow-2xl hover:opacity-95 transition active:scale-95"
-        >
-          <ShoppingBag className="w-5 h-5" />
-          <span>View Cart ({cartItemCount})</span>
-        </button>
-      )}
-
-      {/* Cart Drawer Component */}
+      {/* Cart Drawer */}
       <CartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
         cart={cart}
         currentCustomer={currentCustomer}
-        onCheckout={handleCheckout}
         onRequireAuth={() => {
           setIsCartOpen(false);
           setShowCustomerAuthModal(true);
         }}
+        onCheckout={handleCheckout}
       />
 
-      {/* Customer Sign-In Modal */}
-      {showCustomerAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="min-h-screen flex items-center justify-center p-2 sm:p-4 relative">
-            <button
-              type="button"
-              onClick={() => setShowCustomerAuthModal(false)}
-              className="fixed top-4 right-4 z-50 bg-skin-card border border-skin-base p-2 rounded-full shadow-lg"
-              aria-label="Close customer sign-in modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="w-full max-w-lg bg-skin-base rounded-3xl overflow-hidden shadow-2xl">
-              <CustomerLogin
-                onClose={() => setShowCustomerAuthModal(false)}
-                onLogin={handleCustomerLogin}
-                setShowTroubleModal={() => {
-                  setAlertConfig({
-                    isOpen: true,
-                    title: 'Password Help',
-                    message:
-                      'Please contact store support or register a new customer account.',
-                    type: 'info',
-                  });
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Customer Auth Modal */}
+      <CustomerAuthModal
+        isOpen={showCustomerAuthModal}
+        onClose={() => setShowCustomerAuthModal(false)}
+        onSuccess={(userData) => {
+          setCurrentCustomer(userData);
+          setShowCustomerAuthModal(false);
+          setIsCartOpen(true);
+          setAlertConfig({
+            isOpen: true,
+            title: 'Welcome!',
+            message: `Signed in as ${userData.name || userData.email}. You can complete your checkout.`,
+            type: 'success',
+          });
+        }}
+      />
 
-      {/* Native Bottom Alert Sheet */}
       <BottomAlert
         isOpen={alertConfig.isOpen}
-        onClose={() => setAlertConfig((p) => ({ ...p, isOpen: false }))}
+        onClose={() => setAlertConfig((prev) => ({ ...prev, isOpen: false }))}
         title={alertConfig.title}
         message={alertConfig.message}
         type={alertConfig.type}
@@ -356,3 +301,4 @@ export default function Storefront({ searchQuery = '' }: StorefrontProps) {
     </div>
   );
 }
+// testing
