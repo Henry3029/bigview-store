@@ -1,0 +1,30 @@
+'use client'
+
+import { useState, useEffect }, React from 'react';
+
+interface QuantityButtonProps {
+search: () => void;
+}
+
+
+export default function QuantityButtonModal() {
+const [search, setSearch] = useState<QuantityButtonProps>(null);
+
+
+return (
+<div className="flex flex-col border border-top rounded-xl bg-skin-base justify-center items-center px-2 py-2 transition-transform duration-200 ease-in-from-bottom">
+<h1> Select Quantity</h1>
+// how do I create an input search field, at the right side shows 
+//the text 'Quantity' then a line demarcation, then on the left, the input search space?
+<input 
+label="Quantity"
+type="number"
+>
+
+// and below it, an element that scroll, and goes undernit the input search and header
+// with numbers 1 to 70, that changes color to blue when selected and a 'Good Mark' that is shown on the right side of the selected number.
+
+</div>
+)
+
+}

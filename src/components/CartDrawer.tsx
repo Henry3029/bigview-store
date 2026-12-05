@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingCart, Trash2, ChevronDown } from 'lucide-react';
 import { CartItem } from '@/types';
+import Header from '@/components/Header';
 import BottomAlert from '@/components/BottomAlert';
 import { calculateDiscount } from '@/lib/pricing';
+import QuantityButtonModal from '@/components/QuantityButtonModal';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -13,7 +15,12 @@ interface CartDrawerProps {
   currentCustomer: { name?: string; email: string; phone?: string } | null;
   onCheckout: (phone: string) => void;
   onRequireAuth: () => void;
+  onRemoveItem?: (itemId: string) => void;
+  onUpdateQuantity?: (itemId: string, quantity: number) => void;
 }
+
+const getCartItemKey = (item: CartItem, idx: number) =>
+  String(item.id || item._id || `cart-item-${idx}`);
 
 export default function CartDrawer({
   isOpen,
@@ -22,16 +29,50 @@ export default function CartDrawer({
   currentCustomer,
   onCheckout,
   onRequireAuth,
+  onRemoveItem,
+  onUpdateQuantity,
 }: CartDrawerProps) {
   const [customerPhone, setCustomerPhone] = useState(currentCustomer?.phone || '');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+    () => new Set(cart.map((item, idx) => getCartItemKey(item, idx)))
+  );
+  const [quantityModalItem, setQuantityModalItem] = useState<CartItem | null>(null);
 
-  // Luxury Bottom Alert State replacing browser alert()
   const [alertConfig, setAlertConfig] = useState({
     isOpen: false,
     title: '',
     message: '',
     type: 'error' as 'success' | 'error' | 'info',
   });
+
+  const allItemKeys = cart.map((item, idx) => getCartItemKey(item, idx));
+  const isAllSelected =
+    allItemKeys.length > 0 && allItemKeys.every((key) => selectedKeys.has(key));
+
+  const handleToggleAll = () => {
+    if (isAllSelected) {
+      setSelectedKeys(new Set());
+    } else {
+      setSelectedKeys(new Set(allItemKeys));
+    }
+  };
+
+  const handleToggleItem = (key: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    setSelectedKeys(new Set(cart.map((item, idx) => getCartItemKey(item, idx))));
+  }, [cart]);
 
   useEffect(() => {
     if (currentCustomer?.phone && !customerPhone) {
@@ -63,44 +104,126 @@ export default function CartDrawer({
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 z-50 flex justify-end backdrop-blur-sm animate-in fade-in duration-150">
-        <div className="w-full max-w-md bg-skin-card h-full p-6 flex flex-col shadow-2xl overflow-y-auto">
-          <div className="flex justify-between items-center mb-6 border-b border-skin-base pb-4">
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-brand-yellow" /> Your Cart ({cartItemCount})
+      <div className="fixed inset-0 bg-skin-base z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150">
+        <Header
+          onBack={onClose}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+        />
+
+        <div className="w-full max-w-2xl mx-auto bg-skin-card flex-1 p-6 flex flex-col shadow-sm">
+          <div className="flex items-center justify-center mb-6 border-b border-skin-base pb-4 relative">
+            {cart.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleAll}
+                className="absolute left-0 flex items-center gap-1.5 text-xs font-bold"
+              >
+                <span
+                  className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                    isAllSelected
+                      ? 'bg-blue-500 border-blue-500 text-white'
+                      : 'border-skin-muted'
+                  }`}
+                >
+                  {isAllSelected ? '✓' : ''}
+                </span>
+                <span>All</span>
+              </button>
+            )}
+
+            <h2 className="text-lg font-bold">
+              Cart {cartItemCount > 0 && `(${cartItemCount})`}
             </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-skin-muted hover:text-skin-base text-lg font-bold p-1"
-            >
-              ✕
-            </button>
           </div>
 
           {cart.length === 0 ? (
-            <p className="text-skin-muted text-center py-12">Your cart is empty.</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-12 gap-4">
+              <div className="flex items-center gap-3">
+                <ShoppingCart className="w-12 h-12 text-skin-muted shrink-0" />
+                <div className="text-left space-y-1">
+                  <h3 className="font-bold text-base text-skin-base">
+                    Your shopping cart is empty
+                  </h3>
+                  <p className="text-xs text-skin-muted">
+                    Add your favourite items in it!
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="py-2.5 px-5 rounded-full border border-skin-base text-sm font-bold text-skin-base hover:bg-skin-base transition-colors"
+              >
+                Start shopping
+              </button>
+            </div>
           ) : (
             <>
-              <div className="space-y-4 flex-grow mb-6">
+              <div className="w-full space-y-4 flex-grow mb-6">
                 {cart.map((item, index) => {
                   const pricing = calculateDiscount(item.price);
+                  const itemKey = getCartItemKey(item, index);
+                  const isSelected = selectedKeys.has(itemKey);
+
                   return (
                     <div
-                      key={item.id || item._id || `cart-item-${index}`}
+                      key={itemKey}
                       className="flex items-center justify-between gap-3 border-b border-skin-base pb-3"
                     >
+                      <button
+                        type="button"
+                        onClick={() => handleToggleItem(itemKey)}
+                        aria-label={`Select ${item.name}`}
+                        className={`w-5 h-5 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold transition-colors ${
+                          isSelected
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'border-skin-muted'
+                        }`}
+                      >
+                        {isSelected ? '✓' : ''}
+                      </button>
+
                       <img
                         src={item.imageUrl}
                         alt={item.name}
-                        className="w-14 h-14 object-cover rounded-lg"
+                        className="w-14 h-14 object-cover rounded-none shrink-0"
                       />
-                      <div className="flex-grow">
-                        <h4 className="font-bold text-sm line-clamp-1">{item.name}</h4>
-                        <p className="text-xs text-skin-muted">Qty: {item.quantity}</p>
-                        <p className="text-sm font-bold text-brand-yellow">
-                          ₦{(pricing.finalPrice * item.quantity).toLocaleString()}
+
+                      <div className="flex-grow min-w-0">
+                        <div className="flex justify-between items-start gap-2">
+                          <h4 className="font-bold text-sm line-clamp-1">
+                            {item.description || item.name}
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveItem?.(itemKey)}
+                            aria-label={`Remove ${item.name}`}
+                            className="text-skin-muted hover:text-red-500 transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <p className="text-xs text-skin-muted line-through">
+                          ₦{(pricing.originalPrice * item.quantity).toLocaleString()}
                         </p>
+
+                        <div className="flex justify-between items-center mt-1">
+                          <p className="text-sm font-bold text-brand-yellow">
+                            ₦{(pricing.finalPrice * item.quantity).toLocaleString()}
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => setQuantityModalItem(item)}
+                            className="flex items-center gap-1 px-2 py-0.5 text-xs font-bold border border-skin-base active:scale-95 transition-transform rounded-none"
+                          >
+                            <span>{item.quantity}</span>
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -147,7 +270,19 @@ export default function CartDrawer({
         </div>
       </div>
 
-      {/* Modern Bottom Alert Sheet */}
+      {quantityModalItem && (
+        <QuantityButtonModal
+          isOpen={!!quantityModalItem}
+          onClose={() => setQuantityModalItem(null)}
+          item={quantityModalItem}
+          onSelectQuantity={(qty: number) => {
+            const key = String(quantityModalItem.id || quantityModalItem._id);
+            onUpdateQuantity?.(key, qty);
+            setQuantityModalItem(null);
+          }}
+        />
+      )}
+
       <BottomAlert
         isOpen={alertConfig.isOpen}
         onClose={() => setAlertConfig((p) => ({ ...p, isOpen: false }))}

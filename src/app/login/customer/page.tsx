@@ -204,7 +204,7 @@ export default function CustomerLoginPage() {
     <StoreProvider
       initialItems={[]}
       initialStore={{
-        name: 'BIGVIEW Store',
+        name: 'Eldgate',
         bannerUrl: '',
         profileUrl: '',
         ownerEmail: '',

@@ -27,6 +27,8 @@ export default function Header({
     isCustomer,
     items,
     placeOrder,
+    removeFromCart,
+    updateCartQuantity
   } = useStore();
 
   const router = useRouter();
@@ -35,6 +37,7 @@ export default function Header({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
 
   const [alertConfig, setAlertConfig] = useState({
     isOpen: false,
@@ -42,6 +45,29 @@ export default function Header({
     message: '',
     type: 'success' as 'success' | 'error' | 'info',
   });
+  
+  useEffect(() => {
+  let lastScrollY = window.scrollY;
+
+  const handleScroll = () => {
+    const currentScrollY = window.scrollY;
+
+    if (Math.abs(currentScrollY - lastScrollY) < 6) {
+      return;
+    }
+
+    if (currentScrollY > lastScrollY) {
+      setIsHeaderVisible(false);
+    } else if (currentScrollY < lastScrollY) {
+      setIsHeaderVisible(true);
+    }
+
+    lastScrollY = currentScrollY;
+  };
+
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  return () => window.removeEventListener('scroll', handleScroll);
+}, []);
 
   // Body scroll lock effect across overlays
   useEffect(() => {
@@ -130,7 +156,11 @@ const userInitial = activeDisplayText
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-skin-card border-b border-skin-base/30 py-1 px-3">
+     <header
+  className={`sticky top-0 z-50 bg-skin-card border-b border-skin-base/30 py-1 px-3 transition-transform duration-300 ${
+    isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
+  }`}
+>
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
           {/* LEFT: Back Icon + Clickable BIGVIEW Logo */}
           <div className="flex items-center gap-1.5 shrink-0">
@@ -270,7 +300,9 @@ const userInitial = activeDisplayText
                 setIsSearchOpen(false);
                 setIsCartDrawerOpen(false);
               }}
-              className="md:hidden p-1.5 rounded-xl hover:bg-stone-500/20 text-skin-muted hover:text-skin-base transition-colors"
+              className={`md:hidden p-1.5 rounded-xl hover:bg-stone-500/20 transition-colors ${
+    mobileMenuOpen ? 'text-blue-500' : 'text-skin-muted hover:text-skin-base'
+  }`}
               aria-label="Open Menu"
             >
               <Menu className="w-5 h-5" />
@@ -293,9 +325,14 @@ const userInitial = activeDisplayText
                   {userInitial}
                 </div>
               ) : (
-                <div className="p-1.5 rounded-full hover:bg-skin-base/50 text-skin-muted hover:text-skin-base">
-                  <User className="w-5 h-5" />
-                </div>
+                <div
+  className={`p-1.5 rounded-full hover:bg-skin-base/50 transition-colors ${
+    isProfileModalOpen ? 'text-blue-500' : 'text-skin-muted hover:text-skin-base'
+  }`}
+>
+  <User className="w-5 h-5" />
+</div>
+
               )}
             </button>
 
@@ -311,7 +348,12 @@ const userInitial = activeDisplayText
               className="relative p-1.5 rounded-xl hover:bg-stone-500/20 text-skin-muted hover:text-skin-base transition-colors"
               aria-label="Cart"
             >
-              <ShoppingBag className="w-5 h-5" />
+              <ShoppingBag
+  className={`w-5 h-5 transition-colors ${
+    isCartDrawerOpen ? 'text-blue-500' : ''
+  }`}
+/>
+
               {cartCount > 0 && (
                 <span className="absolute -top-1 -right-1 bg-[#48BB78] text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow-sm animate-pulse">
                   {cartCount}
@@ -334,11 +376,11 @@ const userInitial = activeDisplayText
       {mobileMenuOpen && (
         <div className="fixed inset-x-0 top-[49px] bottom-0 bg-skin-card border-b border-skin-base/30 shadow-2xl z-40 md:hidden p-5 flex flex-col gap-4 overflow-y-auto animate-in fade-in duration-150">
           <div className="py-2">
-            <h3 className="text-xs font-bold text-skin-muted uppercase tracking-wider mb-3 px-1">
+            <h3 className="text-xs font-bold text-skin-muted mb-3 px-1">
               Shop By Categories
             </h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               {Array.from(new Set(items.map((item) => item.category))).map(
                 (category, index) => {
                   const catItem = items.find(
@@ -353,20 +395,21 @@ const userInitial = activeDisplayText
                         setSearchQuery(category);
                         setMobileMenuOpen(false);
                       }}
-                      className="bg-skin-base border border-skin-base/60 rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer hover:border-brand-yellow transition group shadow-sm"
+                      className="bg-skin-base p-2.5 flex flex-col items-center text-center cursor-pointer hover:border-brand-yellow transition group shadow-sm"
                     >
-                      <div className="w-full h-24 rounded-xl overflow-hidden bg-skin-card mb-2 shadow-inner relative">
-                        <img
-                          src={
-                            catItem?.imageUrl ||
-                            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=300&q=80'
-                          }
-                          alt={category}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        />
-                      </div>
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full overflow-hidden bg-skin-card mb-2 shadow-inner relative">
+  <img
+    src={
+      catItem?.imageUrl ||
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=300&q=80'
+    }
+    alt={category}
+    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+  />
+</div>
 
-                      <span className="font-bold text-xs text-skin-base truncate w-full">
+
+                      <span className="font-bold text-base text-skin-base truncate w-full">
                         {category}
                       </span>
                     </button>
@@ -391,6 +434,8 @@ const userInitial = activeDisplayText
         cart={cart}
         currentCustomer={currentCustomer}
         onCheckout={handleCheckout}
+        onRemoveItem={removeFromCart}
+        onUpdateQuantity={updateCartQuantity}
         onRequireAuth={() => {
           setIsCartDrawerOpen(false);
           router.push('/login/customer');

@@ -25,9 +25,9 @@ export default function LoadingSkeleton() {
 
       {/* Centered Spinner with themed surface & right-side Loading... text */}
       <main className="min-h-screen flex items-center justify-center pt-16 px-4">
-        <div className="inline-flex items-center gap-2 bg-skin-base text-skin-base px-3.5 py-2 rounded-lg shadow-sm">
-          <Spinner className="w-12 h-12 text-brand-yellow" label="Loading..." />
-          <span className="text-xs font-semibold">Loading...</span>
+        <div className="inline-flex items-center gap-3 bg-skin-base text-skin-base px-3.5 py-2 rounded-lg shadow-sm">
+          <Spinner className="w-8 h-8 text-blue-500" label="Loading..." />
+          <span className="text-sm font-semibold">Loading...</span>
         </div>
       </main>
     </div>

@@ -24,7 +24,7 @@ export async function getStoreInfo() {
   if (!store) {
     const defaultPasswordHash = await bcrypt.hash('eldgate2026', 10);
     store = await Store.create({
-      name: 'BIGVIEW Store',
+      name: 'Eldgate',
       bannerUrl:
         'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80',
       profileUrl:

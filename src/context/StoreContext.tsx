@@ -68,6 +68,7 @@ interface StoreContextType {
   deleteItem: (id: string) => Promise<void>;
   addToCart: (item: Item) => void;
   removeFromCart: (id: string) => void;
+  updateCartQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
   placeOrder: (customerName: string, customerPhone: string) => Promise<Order>;
   verifyOrderPin: (pin: string) => Promise<boolean>;
@@ -84,6 +85,7 @@ export const StoreProvider: React.FC<{
   const [items, setItems] = useState<Item[]>(initialItems);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [cartToast, setCartToast] = useState<string | null>(null);
 
   // Session states
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -97,6 +99,12 @@ export const StoreProvider: React.FC<{
   const [customerAccount, setCustomerAccount] = useState<UserAccount | null>(
     null
   );
+  
+  useEffect(() => {
+  if (!cartToast) return;
+  const timer = setTimeout(() => setCartToast(null), 2000);
+  return () => clearTimeout(timer);
+}, [cartToast]);
 
   // Sync state when initialStore or initialItems load asynchronously
   useEffect(() => {
@@ -400,10 +408,25 @@ export const StoreProvider: React.FC<{
       }
       return [...prev, { ...item, quantity: 1 }];
     });
+    setCartToast('Added Successfully');
   };
 
   const removeFromCart = (id: string) => {
     setCart((prev: CartItem[]) => prev.filter((i: CartItem) => i.id !== id));
+    setCartToast('Remove Successfully');
+    
+    const updateCartQuantity = (id: string, quantity: number) => {
+  if (quantity <= 0) {
+    removeFromCart(id);
+    return;
+  }
+  
+  setCart((prev: CartItem[]) =>
+    prev.map((i: CartItem) =>
+      String(i.id || i._id) === id ? { ...i, quantity } : i
+    )
+  );
+  
   };
 
   const clearCart = () => setCart([]);
@@ -459,12 +482,20 @@ export const StoreProvider: React.FC<{
         deleteItem,
         addToCart,
         removeFromCart,
+        updateCartQuantity,
         clearCart,
         placeOrder,
         verifyOrderPin,
       }}
     >
       {children}
+      {cartToast && (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none px-4">
+        <div className="bg-skin-base/50 backdrop-blur-md text-skin-base border border-skin-base/40 px-5 py-3 rounded-xl shadow-lg text-sm font-bold text-center animate-in fade-in zoom-in-95 duration-150">
+          {cartToast}
+        </div>
+      </div>
+    )}
     </StoreContext.Provider>
   );
 };
