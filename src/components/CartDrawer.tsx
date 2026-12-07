@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import BottomAlert from '@/components/BottomAlert';
 import { calculateDiscount } from '@/lib/pricing';
 import QuantityButtonModal from '@/components/QuantityButtonModal';
+import ConditionsApply from '@/components/ConditionsApply';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export default function CartDrawer({
     () => new Set(cart.map((item, idx) => getCartItemKey(item, idx)))
   );
   const [quantityModalItem, setQuantityModalItem] = useState<CartItem | null>(null);
+  const [conditionItem, setConditionItem] = useState<CartItem | null>(null);
 
   const [alertConfig, setAlertConfig] = useState({
     isOpen: false,
@@ -49,6 +51,14 @@ export default function CartDrawer({
   const allItemKeys = cart.map((item, idx) => getCartItemKey(item, idx));
   const isAllSelected =
     allItemKeys.length > 0 && allItemKeys.every((key) => selectedKeys.has(key));
+
+const limitedItems = ['cement', 'granite', 'sand', 'iron'];
+
+const hasLimitOne = (item: CartItem) => {
+  const text = `${item.name} ${item.category ?? ''}`.toLowerCase();
+  return limitedItems.some((keyword) => text.includes(keyword));
+};
+
 
   const handleToggleAll = () => {
     if (isAllSelected) {
@@ -161,7 +171,7 @@ export default function CartDrawer({
             </div>
           ) : (
             <>
-              <div className="w-full space-y-4 flex-grow mb-6">
+              <div className="w-full space-y-4 flex-grow mb-6 overflow-y-auto">
                 {cart.map((item, index) => {
                   const pricing = calculateDiscount(item.price);
                   const itemKey = getCartItemKey(item, index);
@@ -209,6 +219,16 @@ export default function CartDrawer({
                         <p className="text-xs text-skin-muted line-through">
                           ₦{(pricing.originalPrice * item.quantity).toLocaleString()}
                         </p>
+                        {hasLimitOne(item) && (
+  <button
+    type="button"
+    onClick={() => setConditionItem(item)}
+    className="mt-1 bg-blue-600 text-white border border-blue-600 text-xs font-bold px-2.5 py-0.5 rounded-md hover:bg-blue-700 transition"
+  >
+    limit-1 ?
+  </button>
+)}
+
 
                         <div className="flex justify-between items-center mt-1">
                           <p className="text-sm font-bold text-brand-yellow">
@@ -269,6 +289,12 @@ export default function CartDrawer({
           )}
         </div>
       </div>
+      
+      <ConditionsApply
+  isOpen={Boolean(conditionItem)}
+  onClose={() => setConditionItem(null)}
+  item={conditionItem}
+/>
 
       {quantityModalItem && (
         <QuantityButtonModal

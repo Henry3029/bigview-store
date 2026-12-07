@@ -1,30 +1,132 @@
-'use client'
+'use client';
 
-import { useState, useEffect }, React from 'react';
+import React, { useState, useEffect } from 'react';
+import { Check, X } from 'lucide-react';
+import { CartItem } from '@/types';
 
-interface QuantityButtonProps {
-search: () => void;
+interface QuantityButtonModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  item?: CartItem | null;
+  currentQuantity?: number;
+  onSelectQuantity: (quantity: number) => void;
 }
 
+const QUANTITIES = Array.from({ length: 70 }, (_, idx) => idx + 1);
 
-export default function QuantityButtonModal() {
-const [search, setSearch] = useState<QuantityButtonProps>(null);
+export default function QuantityButtonModal({
+  isOpen,
+  onClose,
+  item,
+  currentQuantity = 1,
+  onSelectQuantity,
+}: QuantityButtonModalProps) {
+  const initialQty = item?.quantity ?? currentQuantity ?? 1;
+  const [selectedQty, setSelectedQty] = useState<number>(initialQty);
+  const [query, setQuery] = useState<string>('');
 
+  useEffect(() => {
+    if (isOpen) {
+      const nextQty = item?.quantity ?? currentQuantity ?? 1;
+      setSelectedQty(nextQty);
+      setQuery('');
+    }
+  }, [isOpen, item, currentQuantity]);
 
-return (
-<div className="flex flex-col border border-top rounded-xl bg-skin-base justify-center items-center px-2 py-2 transition-transform duration-200 ease-in-from-bottom">
-<h1> Select Quantity</h1>
-// how do I create an input search field, at the right side shows 
-//the text 'Quantity' then a line demarcation, then on the left, the input search space?
-<input 
-label="Quantity"
-type="number"
->
+  if (!isOpen) return null;
 
-// and below it, an element that scroll, and goes undernit the input search and header
-// with numbers 1 to 70, that changes color to blue when selected and a 'Good Mark' that is shown on the right side of the selected number.
+  const trimmedQuery = query.trim();
+  const visibleQuantities = trimmedQuery
+    ? QUANTITIES.filter((num) => String(num).startsWith(trimmedQuery))
+    : QUANTITIES;
 
-</div>
-)
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setQuery(val);
 
+    const parsed = Number(val);
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 70) {
+      setSelectedQty(parsed);
+    }
+  };
+
+  const handleChoose = (qty: number) => {
+    setSelectedQty(qty);
+    onSelectQuantity(qty);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg h-[70dvh] bg-skin-card text-skin-base border-t border-skin-base rounded-t-2xl flex flex-col overflow-hidden shadow-2xl transition-transform duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Header + Quantity Search Input (stays pinned above scroll area) */}
+        <div className="p-4 border-b border-skin-base bg-skin-card shrink-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold">Select Quantity</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close quantity selector"
+              className="p-1.5 rounded-full text-skin-muted hover:text-skin-base hover:bg-skin-base"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center border border-skin-base rounded-xl bg-skin-base overflow-hidden focus-within:border-brand-yellow">
+            <input
+              type="number"
+              min={1}
+              max={70}
+              value={query}
+              onChange={handleInputChange}
+              placeholder={`Current: ${selectedQty}`}
+              aria-label="Search or enter quantity"
+              className="flex-1 min-w-0 px-3 py-2.5 text-sm bg-transparent text-skin-base focus:outline-none"
+            />
+            <span className="h-6 w-px bg-skin-base/50 shrink-0" />
+            <span className="px-3.5 text-xs font-bold text-skin-muted shrink-0">
+              Quantity
+            </span>
+          </div>
+        </div>
+
+        {/* Scrollable 1 to 70 List */}
+        <div className="flex-1 overflow-y-auto divide-y divide-skin-base/40">
+          {visibleQuantities.length === 0 ? (
+            <p className="text-center text-sm text-skin-muted py-10">
+              Enter a number between 1 and 70.
+            </p>
+          ) : (
+            visibleQuantities.map((num) => {
+              const isSelected = selectedQty === num;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => handleChoose(num)}
+                  className={`w-full px-5 py-3 flex items-center justify-between text-left text-sm font-semibold transition-colors ${
+                    isSelected
+                      ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold'
+                      : 'text-skin-base hover:bg-skin-base/60'
+                  }`}
+                >
+                  <span>{num}</span>
+                  {isSelected && (
+                    <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
